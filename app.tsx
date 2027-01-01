@@ -50,6 +50,7 @@ type MenuContext =
   | { kind: "project"; projectId: string }
   | { kind: "section"; sectionId: string | null; label: string }
   | { kind: "general" }
+  | { kind: "settings" }
   | { kind: "thread"; threadId: string }
   | { kind: "message"; threadId: string | null; text: string };
 
@@ -826,11 +827,11 @@ function SidebarProjectMenuOverlay() {
     const onContextMenu = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      // Text editing, links, and images keep the system menu
-      // (copy/paste, Copy Link, Copy Image).
+      // Text editing, links, images, and the terminal keep the system menu
+      // (copy/paste, Copy Link, Copy Image, the terminal's own menu).
       if (
         target.closest(
-          'input, textarea, [contenteditable="true"], a[href], img, video',
+          'input, textarea, [contenteditable="true"], a[href], img, video, .xterm',
         ) !== null
       ) {
         return;
@@ -882,12 +883,19 @@ function SidebarProjectMenuOverlay() {
           open({ kind: "general" });
           return;
         }
-        // Only empty areas of the list; leave interactive chrome alone.
+        // The footer's Settings gear gets a quick-jump menu.
+        if (target.closest('[aria-keyshortcuts="Meta+,"]') !== null) {
+          open({ kind: "settings" });
+          return;
+        }
+        // Other sidebar chrome (rail buttons, back/forward, hover buttons):
+        // no menu, but no empty system menu either.
         if (
           target.closest(
             'button, a, input, textarea, select, [role="button"], [role="menu"], [role="menuitem"], [role="dialog"], [data-sidebar-overflow], [data-sidebar-customize-launch]',
           ) !== null
         ) {
+          event.preventDefault();
           return;
         }
         open({ kind: "general" });
@@ -1062,6 +1070,29 @@ function SidebarProjectMenuOverlay() {
         );
       }
       return { title: ctx.label === "" ? null : ctx.label, entries };
+    }
+    if (ctx.kind === "settings") {
+      const go = (
+        section: "general" | "appearance" | "plugins" | "updates",
+        label: string,
+        icon: string,
+      ): MenuEntry => ({
+        icon,
+        label,
+        onSelect: () => {
+          navigate.experimental_toSettings({ section });
+          closeMenu();
+        },
+      });
+      return {
+        title: "Настройки",
+        entries: [
+          go("general", "Общие", "Settings"),
+          go("appearance", "Внешний вид", "Palette"),
+          go("plugins", "Плагины", "Blocks"),
+          go("updates", "Обновления", "Download"),
+        ],
+      };
     }
     if (ctx.kind === "message") {
       return {
