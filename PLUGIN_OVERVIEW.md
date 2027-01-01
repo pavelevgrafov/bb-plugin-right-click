@@ -9,7 +9,7 @@ Right-click menus for places in BB that had none: the sidebar's project and sect
 - **Chat messages**: Copy message, Copy thread link.
 - **Every thread menu**: a "Duplicate thread" action (fork and open the copy), added through BB's thread-action slot.
 
-Menus open at the click point and flip only by their own height when they would leave the viewport. Sidebar thread rows keep BB's native menu; text inputs keep the system editing menu.
+Menus open at the click point and flip only by their own height when they would leave the viewport. Sidebar thread rows keep BB's native menu; text inputs, links, and images keep the system menu; everywhere else the empty system "Select All" menu is suppressed instead of shown.
 
 ## How it works
 

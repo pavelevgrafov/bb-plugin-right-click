@@ -826,15 +826,20 @@ function SidebarProjectMenuOverlay() {
     const onContextMenu = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      // Text editing keeps the system menu (copy/paste).
+      // Text editing, links, and images keep the system menu
+      // (copy/paste, Copy Link, Copy Image).
       if (
-        target.closest('input, textarea, [contenteditable="true"]') !== null
+        target.closest(
+          'input, textarea, [contenteditable="true"], a[href], img, video',
+        ) !== null
       ) {
         return;
       }
+      let opened = false;
       const open = (ctx: MenuContext) => {
         event.preventDefault();
         event.stopPropagation();
+        opened = true;
         setMenu({ x: event.clientX, y: event.clientY, ctx });
       };
       const sidebar = target.closest('[data-sidebar="sidebar"]');
@@ -852,7 +857,8 @@ function SidebarProjectMenuOverlay() {
         const group = target.closest("[data-sidebar-sticky-group]");
         if (group !== null) {
           // A group with a label row is a section (or the loose "Треды"
-          // bucket); groups without one are thread rows.
+          // bucket); a group holding a thread anchor is a thread row, so
+          // its padding gets the thread menu too.
           const labelEl = group.querySelector('[data-sidebar="group-label"]');
           if (labelEl !== null) {
             open({
@@ -860,6 +866,14 @@ function SidebarProjectMenuOverlay() {
               sectionId: group.getAttribute("data-sidebar-section-id"),
               label: (labelEl.textContent ?? "").trim(),
             });
+            return;
+          }
+          const threadAnchor = group.querySelector("[data-sidebar-thread-id]");
+          const rowThreadId = threadAnchor?.getAttribute(
+            "data-sidebar-thread-id",
+          );
+          if (rowThreadId !== null && rowThreadId !== undefined && rowThreadId !== "") {
+            open({ kind: "thread", threadId: rowThreadId });
           }
           return;
         }
@@ -880,28 +894,43 @@ function SidebarProjectMenuOverlay() {
         return;
       }
       const main = target.closest("main");
-      if (main === null) return;
-      const messageColumn = target.closest("[data-message-column]");
-      if (messageColumn !== null) {
-        open({
-          kind: "message",
-          threadId: threadIdNear(messageColumn),
-          text: (messageColumn.textContent ?? "").trim(),
-        });
-        return;
-      }
-      const header = target.closest("header");
-      if (
-        header !== null &&
-        main.contains(header) &&
-        target.closest(
-          'button, a, select, [role="button"], [role="menu"], [role="menuitem"], [role="dialog"]',
-        ) === null
-      ) {
-        const threadId = threadIdNear(target);
-        if (threadId !== null) {
-          open({ kind: "thread", threadId });
+      if (main !== null) {
+        // Any timeline row (message text, dividers, tool rows) gets the
+        // message menu; the row id carries the thread id.
+        const row = target.closest("[data-timeline-row-id]");
+        if (row !== null) {
+          const rowId = row.getAttribute("data-timeline-row-id") ?? "";
+          const separator = rowId.indexOf(":");
+          const column = row.querySelector("[data-message-column]") ?? row;
+          open({
+            kind: "message",
+            threadId: separator > 0 ? rowId.slice(0, separator) : null,
+            text: (column.textContent ?? "").trim(),
+          });
+          return;
         }
+        const header = target.closest("header");
+        if (
+          header !== null &&
+          main.contains(header) &&
+          target.closest(
+            'button, a, select, [role="button"], [role="menu"], [role="menuitem"], [role="dialog"]',
+          ) === null
+        ) {
+          const threadId = threadIdNear(target);
+          if (threadId !== null) {
+            open({ kind: "thread", threadId });
+            return;
+          }
+        }
+      }
+      // Nothing handled: suppress the empty system menu everywhere except
+      // where it earns its place — links, images, and open menus.
+      if (
+        !opened &&
+        target.closest('a[href], img, video, [role="menu"]') === null
+      ) {
+        event.preventDefault();
       }
     };
     document.addEventListener("contextmenu", onContextMenu, true);
